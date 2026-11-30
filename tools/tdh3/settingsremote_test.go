@@ -80,7 +80,7 @@ func (r *simMenu) draw() {
 		if r.entry != "" {
 			n = r.entry + "-"
 		}
-		r.text(0, 0, 1, "SETUP          "+n+"/52", 0x05, 0)
+		r.text(0, 0, 1, "SETUP          "+n+"/54", 0x05, 0)
 		var s setting
 		for _, x := range settingsTable {
 			if x.num == r.item {

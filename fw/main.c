@@ -29,7 +29,7 @@ typedef struct {
     uint8_t act, prio, wx;
     uint8_t vox:4, voxd:3, :1;                                          // 0x1FD0: VOX 0 off or 1-9, VOX DELAY
     uint8_t txb, group;                     // txb: TX BANDS, bits HAM GMRS MURS FRS; group: bit g-1 = scan group g, 0 = scan list
-    uint8_t dim:3, :5;                      // 0x1FD3: DIM; was free, and its 0 is DIM's default
+    uint8_t dim:3, klight:2, :3;            // 0x1FD3: DIM, KEY LIGHT; was free, and 0 is each one's default
     int8_t fcal, mcal, bcal;                // 0.1 ppm, dB, 20 mV
     uint16_t rxt, txt, fm;                  // tone menu index; FM in 100 kHz
     slot_t s[2];
@@ -230,7 +230,7 @@ static uint8_t slot_ok(const __xdata slot_t *x) __reentrant { return x->vfo >= 1
 
 enum { M_SQL, M_ATT, M_COMP, M_NAR, M_BW, M_MODE, M_STEP, M_RXT, M_POW, M_SHIFT, M_OFFS, M_TXT, M_TXB, M_TOT, M_TAIL, M_MIC, M_VOX, M_VOXD, M_DTMF, M_CALL,   // the menu's order
        M_GROUP, M_PAUSE, M_RESUME, M_DW, M_PRIO, M_GLINK, M_GRP, M_SCOPE, M_FF, M_FM, M_WXM, M_LH, M_NAME, M_TOVFO, M_DEL,
-       M_LIGHT, M_DIM, M_BRIGHT, M_THEME, M_DIGITS, M_BEEP, M_KLOCK, M_BELL, M_WX, M_APO, M_SAVE, M_PC, M_REM, M_BT, M_FCAL, M_MCAL, M_BCAL, M_VER, M_N };
+       M_LIGHT, M_DIM, M_BRIGHT, M_KEYL, M_THEME, M_DIGITS, M_BEEP, M_KLOCK, M_BELL, M_WX, M_APO, M_SAVE, M_PC, M_REM, M_BT, M_FCAL, M_MCAL, M_BCAL, M_VER, M_N };
 static const __code char *const __code theme_s[NTHEMES] = {"CLASSIC", "NIGHT AMBER", "GREEN", "NIGHT RED", "POCKET", "NIXIE", "E-INK", "FIELD", "HIGH-VIS"};
 enum { D_ARC, D_LCD, D_CLASSIC };          // DIGITS: 0, a new radio's, is ARCADE
 static const __code char *const __code digits_s[] = {"ARCADE", "LCD", "CLASSIC"};
@@ -251,6 +251,7 @@ static const __code char *const __code lightv_s[] = {"10 s", "30 s", "ON"};
 // DIM: how long the screen stays at BRIGHTNESS 1 once LIGHT's time is up, before it goes dark. STAY is
 // past the 300 s that secs(&t_key) stops at, so it never goes dark; OFF goes straight to dark.
 static const __code char *const __code dim_s[] = {"10 s", "30 s", "1 min", "STAY", "OFF"};
+static const __code char *const __code keyl_s[] = {"FULL", "LOW", "OFF"};   // KEY LIGHT, as lights() uses it
 static const __code uint16_t dim_t[] = {10, 30, 60, 300, 0};
 // BRIGHTNESS 1-10 as backlight PWM duty (of 200). 10 is stored as 0, so blocks from before it read
 // full; the list wraps, so it still reads 1-10 in order. Every level lights the panel: on a radio, 30
@@ -279,7 +280,7 @@ typedef struct { uint8_t off, n, def, bits; const __code char *const __code *lab
 static const __code item_t items[M_N] = {   // SQUELCH 0-9, then S1-S9 (10-18): the S-meter squelch
     [M_SQL] = {O(sql), 19, 3, 0x08, 0}, [M_TOT] = {O(tot), 5, 3, 0x08, tot_s}, [M_TXB] = {O(txb), 16, 3, 0x08, 0},
     [M_STEP] = {2, NSTEP, 6, 0x04, step_s}, [M_MIC] = {2, 10, 5, 0x44, 0},
-    [M_POW] = {3, 4, PWR_LOW, 0x02, pow_s}, [M_SHIFT] = {3, 4, 3, 0x22, shift_s}, [M_SAVE] = {3, 4, 2, 0x42, save_s}, [M_LIGHT] = {3, 3, 1, 0x62, lightv_s}, [M_DIM] = {19, 5, 0, 0x03, dim_s}, [M_BRIGHT] = {O(theme), 10, 0, 0x44, bright_s},
+    [M_POW] = {3, 4, PWR_LOW, 0x02, pow_s}, [M_SHIFT] = {3, 4, 3, 0x22, shift_s}, [M_SAVE] = {3, 4, 2, 0x42, save_s}, [M_LIGHT] = {3, 3, 1, 0x62, lightv_s}, [M_DIM] = {19, 5, 0, 0x03, dim_s}, [M_BRIGHT] = {O(theme), 10, 0, 0x44, bright_s}, [M_KEYL] = {19, 3, 0, 0x32, keyl_s},
     [M_BW] = {4, 2, 0, 0x01, bw_s}, [M_ATT] = {4, 2, 0, 0x11, off_on}, [M_DW] = {4, 2, 1, 0x21, off_on}, [M_TAIL] = {9, 3, 0, 0x22, tail_s},
     [M_MODE] = {8, 3, 0, 0x32, mode_s},   // the selected slot's: A bits 4:3, B 6:5 (item_get adds 2 for B)
     [M_BEEP] = {4, 2, 1, 0x41, off_on}, [M_BT] = {4, 2, 0, 0x51, off_on}, [M_REM] = {4, 2, 0, 0x61, off_on}, [M_BELL] = {4, 2, 0, 0x71, off_on},
@@ -1008,7 +1009,7 @@ static const __code char *const __code mnames[M_N] = {
     "SQUELCH", "ATTENUATOR", "COMPANDER", "NARROW kHz", "BANDWIDTH", "MODE", "STEP kHz", "RX TONE", "POWER", "SHIFT", "OFFSET MHz", "TX TONE", "TX BANDS", "TX TIMEOUT", "TAIL TONE", "MIC GAIN", "VOX", "VOX DELAY", "DTMF CODES", "CALL ID",
     "SCAN GROUP", "SCAN PAUSE", "SCAN RESUME", "DUAL WATCH", "PRIORITY", "GROUP LINK", "CH GROUPS",
     "SCOPE", "FREQ FIND", "FM RADIO", "WEATHER", "LAST HEARD", "CH NAME", "CH TO VFO", "DELETE CH",
-    "LIGHT", "DIM", "BRIGHTNESS", "THEME", "DIGITS", "KEY BEEP", "KEY LOCK", "BELL", "WX ALERT", "AUTO OFF", "BATT SAVE",
+    "LIGHT", "DIM", "BRIGHTNESS", "KEY LIGHT", "THEME", "DIGITS", "KEY BEEP", "KEY LOCK", "BELL", "WX ALERT", "AUTO OFF", "BATT SAVE",
     "PC LINK", "REMOTE", "BLUETOOTH", "FREQ CAL", "METER CAL", "BATT CAL", "VERSION",
 };
 
@@ -2141,7 +2142,9 @@ uint8_t lights(uint8_t k) __reentrant
     s = secs(&t_key);
     light = light_s[cfg.light];             // seconds on after a key, 0 = always; then DIM's seconds at level 1 (a dim screen's keys work)
     light = !light || tx || open || alert || s < light ? 2 : s < light + dim_t[cfg.dim];   // 2 lit, 1 dim, 0 dark
-    kd = light == 2 ? 200 : light ? KEY_DIM : 0;   // the keypad by the stage: at BRIGHTNESS 1, lit and dim are one duty
+    // The keypad by the stage (at BRIGHTNESS 1, lit and dim are one duty) and KEY LIGHT: FULL full, then
+    // KEY_DIM while dim; LOW KEY_DIM while the screen is on; OFF never. Dark is off.
+    kd = !light || cfg.klight == 2 ? 0 : light == 2 && !cfg.klight ? 200 : KEY_DIM;
     if (kd != klit) key_light(klit = kd);
     light = light == 2 ? bright_duty[cfg.bright] : light ? bright_duty[1] : 0;
     if (light != lit) {                     // a BRIGHTNESS change shows at once

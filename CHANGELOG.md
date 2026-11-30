@@ -10,8 +10,8 @@ starts with its part of this list.
   1 min, STAY (dim until a key, a call or your own talking lights it again; it never goes dark) or
   OFF (straight to dark, as before). Keys work as usual on a dim screen. `tdh3 settings set DIM`
   sets it too.
-- Every menu item from BRIGHTNESS on moves down one number: PC LINK is now **MENU**, **4** **7**,
-  REMOTE **4** **8**, VERSION **5** **3**.
+- With DIM and KEY LIGHT in, BRIGHTNESS moves down one number and every item from THEME on moves
+  down two: PC LINK is now **MENU**, **4** **8**, REMOTE **4** **9**, VERSION **5** **4**.
 - In the FM radio and in PC LINK, the screen no longer lights up again by itself about every five
   and a half minutes.
 - The scope sweeps in about half a second instead of about 0.8, and fills in across the whole
@@ -22,6 +22,8 @@ starts with its part of this list.
   into LAST HEARD, the strongest on top, so you can tune to any of them later. The key line now
   reads `▲▼ 4/6 next  5 slow` and `1 hear MENU tune V/M`.
 - The keypad light follows the screen: full while it's lit, low while it's dim, off when it's dark.
+  New menu item KEY LIGHT (item 39, after BRIGHTNESS) changes that: FULL (the default, as just
+  said), LOW (low the whole time the screen is on) or OFF (never lit).
 - The flasher's window, opened by a double-click, now closes with any key, not only Enter.
 
 ## 0.69.0

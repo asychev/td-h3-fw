@@ -605,7 +605,7 @@ def test_dcs(cpu):
 
 MENU = ['SQUELCH', 'ATT', 'COMP', 'NARKHZ', 'BW', 'MODE', 'STEP', 'RXT', 'POWER', 'SHIFT', 'OFFS', 'TXT', 'TXB', 'TOT', 'TAIL', 'MIC', 'VOX', 'VOXD', 'DTMF', 'CALL',   # fw/main.c's M_ order
         'GROUP', 'PAUSE', 'RESUME', 'DW', 'PRIO', 'GLINK', 'GRP', 'SCOPE', 'FF', 'FM', 'WEATHER', 'LH', 'NAME', 'TOVFO', 'DEL',
-        'LIGHT', 'DIM', 'BRIGHT', 'THEME', 'DIGITS', 'BEEP', 'KLOCK', 'BELL', 'WX', 'APO', 'SAVE', 'PC', 'REMOTE', 'BT', 'FCAL', 'MCAL', 'BCAL', 'VER']
+        'LIGHT', 'DIM', 'BRIGHT', 'KEYL', 'THEME', 'DIGITS', 'BEEP', 'KLOCK', 'BELL', 'WX', 'APO', 'SAVE', 'PC', 'REMOTE', 'BT', 'FCAL', 'MCAL', 'BCAL', 'VER']
 
 
 def num(item):                             # the two digits that jump to an item
@@ -4253,6 +4253,16 @@ def test_keypad_light(cpu):                 # the keypad follows the screen's st
     assert duty() == 0 and keypad() == 0, ('dark', duty(), keypad())
     press(cpu, 'EXIT')                     # dark: the first key only lights it, the keypad too
     assert keypad() == 200, ('the keypad stayed dark', keypad())
+    menu(cpu, 'KEYL', ['UP', 'EXIT'])       # KEY LIGHT LOW: low while the screen is on, lit or dim
+    assert keypad() == KEY_DIM, ('LOW, lit', keypad())
+    cpu.run(12 * 800_000)
+    assert keypad() == KEY_DIM, ('LOW, dim', keypad())
+    cpu.run(10 * 800_000)
+    assert keypad() == 0, ('LOW, dark', keypad())
+    press(cpu, 'EXIT')
+    menu(cpu, 'KEYL', ['UP', 'EXIT'])       # OFF: never
+    assert duty() and keypad() == 0, ('OFF, lit', duty(), keypad())
+    assert cpu.xram[rst_addr('_cfg') + 19] >> 3 & 3 == 2, 'KEY LIGHT not in 0x1FD3 bits 4:3'
 
 
 def test_brightness_old_block(cpu):        # a block from 5 levels (0x1FC8 bits 0-2: 0 full, 1-4) or garbage stays lit
@@ -4454,7 +4464,7 @@ INDEPENDENT = [
     ('BRIGHTNESS dims the backlight, LIGHT timeout still works', test_brightness),
     ('DIM: level 1 after LIGHT, its keys work, then dark; STAY stays, FM stays dark', test_dim),
     ('a new radio: lit 30 s, dim 10 s, then dark with the panel asleep', test_screen_defaults),
-    ('the keypad light follows the screen: full, dim, off (BRIGHTNESS 1 too)', test_keypad_light),
+    ('the keypad light follows the screen: full, dim, off (BRIGHTNESS 1 too); KEY LIGHT LOW, OFF', test_keypad_light),
     ('BRIGHTNESS from an older block lands on a lit level', test_brightness_old_block),
     ('BELL rings for a call after a quiet spell', test_bell),
     ('menu: VFO-only items say VFO on a memory channel', test_menu_vfo_items),
