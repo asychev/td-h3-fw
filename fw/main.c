@@ -1219,7 +1219,7 @@ static void wx_tuned(void)                  // wx_ch changed: WX ALERT, when on,
     retune();
 }
 
-static int16_t wx_dbm(uint8_t n) __reentrant { return bk_dbm_at(wx_freq(n)); }
+static int16_t wx_dbm(uint8_t n) __reentrant { return bk_dbm_at(wx_freq(n), SETTLED); }
 
 static void wx_mode(void) __reentrant   // from a key only: on_key has woken the receiver and ended any look
 {

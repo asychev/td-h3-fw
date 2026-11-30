@@ -90,14 +90,19 @@ static void frame(void)                     // the title and key lines; 5's says
 // transmission, a data burst or one slot of a digital voice signal, is not missed between looks),
 // its bar, its pixel in the waterfall, and on the cursor its reading in the title.
 
-// The look reads short: after a retune the chip's RSSI climbs for about 20 ms, and bk_dbm_at reads it
-// at 11.8 ms. Measured on the radio (RSSI read every 1 ms after a retune, 11 sweeps): 8 dB under its
-// level 20 ms on, on a -89 dBm station and on -111 dBm noise alike. METER CAL as the home meter has it.
-#define RISE 8
+// The look reads early and adds what is still to come: after a retune the chip's RSSI climbs from
+// nothing for about 20 ms (it can't be skipped: bk4819.c). Measured on the radio 2026-11-30 (RSSI every
+// 1 ms after a retune, 33 retunes each on a -84 dBm station and on -94 dBm noise one step away): at
+// 7.5 ms it reads 19-20 dB under the level on the station and 18 on the noise, with a 2-4 dB spread;
+// at 11.5 ms, where the chip says settled (read 41), 8 dB. The retune takes 0.98 ms and a read 0.25:
+// EARLY reads, then bk_dbm_at's two RSSI reads, end at 7.5 ms, so a point takes ~8.5 ms instead of
+// 11.8. METER CAL as the home meter has it.
+#define EARLY 24
+#define RISE 19
 __xdata int8_t sc_cal;                      // METER CAL (main.c sets it)
 static void look(uint8_t i)
 {
-    uint8_t u = bk_dbm_at(at(i)) + (160 + RISE), w, h, p = peak[i];
+    uint8_t u = bk_dbm_at(at(i), EARLY) + (160 + RISE), w, h, p = peak[i];
     if (sc.slow)                            // by now the RSSI is there: no RISE
         for (w = ticks; (uint8_t)((uint8_t)ticks - w) < 8; ) {
             h = bk_dbm() + 160;
@@ -129,7 +134,7 @@ static void look(uint8_t i)
 // down and wrapping to the top: the newest sweep is just over the blank row, the oldest under it.
 uint32_t scope(uint32_t center, uint16_t st) __reentrant
 {
-    uint8_t i, k;
+    uint8_t i, j, k;
     step = st;
     start = center;
     start = at(-N / 2);
@@ -145,7 +150,8 @@ uint32_t scope(uint32_t center, uint16_t st) __reentrant
     for (;;) {
         sc.sum = 0;
         sc.over = sc.reach = 0;
-        for (i = 0; i < N; i++) {
+        for (j = 0; j < N; j++) {           // every 8th point, 8 times over: the whole width moves every ~70 ms
+            i = (j & 7) << 3 | j >> 3;
             look(i);
             WDT_KICK();
             k = key_event();
@@ -170,7 +176,7 @@ uint32_t scope(uint32_t center, uint16_t st) __reentrant
             }
             readout();
         }
-        if (i == N) {                       // a whole sweep: the scale follows the noise
+        if (j == N) {                       // a whole sweep: the scale follows the noise
             k = sc.prev = sc.base;
             if (k == 255) sc.base = sc.prev = (sc.sum >> 6) - 3;   // the first: the average, less 3 dB
             else {

@@ -2589,17 +2589,37 @@ def scope_sweeps(cpu, n):                  # run on to the start of the nth swee
             seen[0] = len(w)
             seen[1] += w[-1] == (0x38, SC_F0 & 0xFFFF)
         return seen[1] >= n
-    assert cpu.run(n * 6_000_000, until=until), 'the scope stopped sweeping'
+    assert cpu.run(n * 40_000_000, until=until), 'the scope stopped sweeping'   # a sweep: ~6.7M fast, ~31M slow (radio_time)
 
 
 def scope_st(cpu, k):                      # one byte of the scope's state
     return cpu.xram[symbol(FW, '_scr_buf') + SC_ST + k]
 
 
-def scope_chip(cpu):                       # the chip's RSSI after a retune as measured on the radio (scan.c RISE): the glitch
-    cpu.bk.clock = lambda: cpu.icount      # count high for a moment, then the level 8 dB short for a few reads, then all there
-    cpu.bk.settle = 3_000
-    cpu.bk.rise = lambda t: 8 if t < 15_000 else 0
+# The chip's RSSI after a retune, as measured on the radio 2026-11-30 (scan.c RISE): dB under the level at
+# each ms after the retune began, on a -84 dBm station. The retune takes 0.98 ms and each register read
+# after it about 0.25 ms on the radio (read 41, where the glitch count drops, ends at ~11.2 ms); here a
+# read is ~3,066 instructions, the first ~1,090 after RX turns on (bk.t_tuned), the retune's end.
+SCOPE_RISE = [(1.6, 72), (2.3, 66), (3.0, 57), (3.7, 47), (4.5, 37), (5.5, 28), (6.5, 23), (7.5, 19), (8.5, 15),
+              (9.5, 12), (10.5, 10), (11.5, 8), (12.5, 6), (13.5, 5), (14.5, 4), (15.5, 3), (16.5, 2), (18.5, 1), (20.5, 0)]
+
+
+def scope_ms(t):                            # instructions since RX on -> ms since the retune began, on the radio
+    return 0.98 + t / 12_264
+
+
+def scope_rise(t):                          # instructions since RX on -> dB still to come
+    ms = scope_ms(t) + 0.25                 # the probe logged each time as its read ended, 0.25 ms on
+    if ms <= SCOPE_RISE[0][0]: return SCOPE_RISE[0][1]
+    for (a, da), (b, db) in zip(SCOPE_RISE, SCOPE_RISE[1:]):
+        if ms <= b: return round(da + (db - da) * (ms - a) / (b - a))
+    return 0
+
+
+def scope_chip(cpu):
+    cpu.bk.clock = lambda: cpu.icount
+    cpu.bk.settle = 122_000                 # the glitch count drops at read 41 (~11 ms), as on the radio
+    cpu.bk.rise = scope_rise
 
 
 def scope_open(cpu, dbm, theme=0):
@@ -2668,19 +2688,29 @@ def test_scope_waterfall(cpu):             # a row a sweep from the top down, th
         ('noise not one colour', len(dots), {hex(d): dots.count(d) for d in set(dots)})
 
 
+class radio_time:                          # the emulator's 5 ms tick on the radio's clock (~12,260 instructions a ms, as
+    def __enter__(self):                   # scope_chip has it), so SLOW's 40 ms watch spans 40 ms of the chip's curve
+        import emu51
+        self.tick, emu51.TICK = emu51.TICK, 61_320
+
+    def __exit__(self, *a):
+        import emu51
+        emu51.TICK = self.tick
+
+
 def test_scope_slow(cpu):                  # 5: SLOW watches each frequency 35-40 ms, keeping the strongest reading:
-    f0, peak = SC_F0 + 2500 * 40, symbol(FW, '_scr_buf') + 64 + 40   # a burst that comes 19-31 ms after the radio
-    cpu.bk.clock = lambda: cpu.icount                                  # arrives there is missed by a fast look
-    burst = lambda f: -70 if f == f0 and 15_000 <= cpu.icount - cpu.bk.t_tuned < 25_000 else -118
-    scope_open(cpu, burst)
+    f0, peak = SC_F0 + 2500 * 40, symbol(FW, '_scr_buf') + 64 + 40   # a burst 9-14 ms after the radio arrives
+    burst = lambda f: -70 if f == f0 and 98_000 <= cpu.icount - cpu.bk.t_tuned < 160_000 else -118   # there: after
+    scope_open(cpu, burst)                 # the fast look (7.5 ms), so it misses it
     scope_sweeps(cpu, 3)
     assert cpu.xram[peak] == 1, ('fast: the burst seen', cpu.xram[peak])   # the noise's 1 px
-    press(cpu, '5')
-    assert scope_st(cpu, 7) == 1
-    scope_sweeps(cpu, 3)                   # the first slow sweep sets the scale again
-    assert cpu.xram[peak] == SC_TALL, ('slow: the burst missed', cpu.xram[peak])
-    press(cpu, '5')
-    assert scope_st(cpu, 7) == 0
+    with radio_time():
+        press(cpu, '5')
+        assert scope_st(cpu, 7) == 1
+        scope_sweeps(cpu, 3)               # the first slow sweep sets the scale again
+        assert cpu.xram[peak] == SC_TALL, ('slow: the burst missed', cpu.xram[peak])
+        press(cpu, '5', hold=1_000_000, after=2_000_000)   # read between points: 40 ms each
+        assert scope_st(cpu, 7) == 0, 'still SLOW'
 
 
 def test_scope_scale(cpu):                 # the scale's foot: the first sweep's average less 3 dB, then 1 dB a sweep toward
@@ -2709,11 +2739,12 @@ def test_scope_slow_scale(cpu):            # 5 starts the scale afresh: a slow s
     scope_open(cpu, lambda f: noise(f, 3))
     scope_sweeps(cpu, 6)
     fast = scope_st(cpu, 5)
-    press(cpu, '5')
-    assert scope_st(cpu, 5) == 255 and not any(wf_rows(cpu)[1:]), ('a new scale and waterfall', scope_st(cpu, 5), wf_rows(cpu))
-    scope_sweeps(cpu, 2)
-    assert scope_st(cpu, 5) >= fast + 2, (fast, scope_st(cpu, 5))
-    scope_sweeps(cpu, 2)
+    with radio_time():
+        press(cpu, '5')
+        assert scope_st(cpu, 5) == 255 and not any(wf_rows(cpu)[1:]), ('a new scale and waterfall', scope_st(cpu, 5), wf_rows(cpu))
+        scope_sweeps(cpu, 2)
+        assert scope_st(cpu, 5) >= fast + 2, (fast, scope_st(cpu, 5))
+        scope_sweeps(cpu, 2)
     h = cpu.xram[symbol(FW, '_scr_buf'):symbol(FW, '_scr_buf') + 64]
     assert all(v < SC_EDGE[0] for v in h), ('slow noise not in the first colour', list(h))
 

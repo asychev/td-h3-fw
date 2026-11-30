@@ -132,7 +132,8 @@ void chime_no(void);                         // bk_chime(snd_no)
 void chime_ok(void);                         // bk_chime(snd_ok)
 extern const __code note_t snd_hello[], snd_click[], snd_ok[], snd_no[], snd_batt[], snd_alert[], snd_bell[];   // tones.c
 uint16_t bk_mic(void);
-int16_t bk_dbm_at(uint32_t f) __reentrant;
+int16_t bk_dbm_at(uint32_t f, uint8_t n) __reentrant;   // RSSI at f after at most n REG_63 reads
+#define SETTLED 50                          // bk_dbm_at: wait for the chip (about 11 ms)
 uint8_t bk_tone_heard(uint16_t t) __reentrant;
 int16_t bk_dbm(void);
 void bk_squelch(uint8_t level, uint8_t vhf, uint8_t narrow) __reentrant;  // level 0-9
