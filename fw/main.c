@@ -2126,11 +2126,13 @@ static void torch_run(void) __reentrant
 // always work, and so does a watching computer (REMOTE), which can't see the light. Returns k, or 0
 // for a key that only lit the screen.
 static __xdata uint8_t lit;                 // the backlight duty now; 0xFF: unknown (boot)
+static __xdata uint8_t klit;                // the keypad light's duty now (0 at boot: PWM2 starts dark)
+#define KEY_DIM 50                          // the keypad while the screen is dim: 25%, as seen on the radio
 static __xdata uint16_t t_lcdon;            // the panel was woken, its light not yet on
 uint8_t lights(uint8_t k) __reentrant
 {
     static __bit eat;                       // the key went down on a dark screen: its press only lit it
-    uint8_t light;
+    uint8_t light, kd;
     uint16_t s;
     if (!lit && !mirror && (uint8_t)(key_held - 1) < K_PTT - 1) eat = 1;   // a keypad key (key_held is 0-K_SIDE2)
     if (k && eat) { eat = 0; k = 0; }
@@ -2138,14 +2140,17 @@ uint8_t lights(uint8_t k) __reentrant
     if (since(&t_key) > 60000) t_key = now() - 60000;   // 16-bit ticks wrap at 327 s: held at 300 s, in FM and PC LINK too
     s = secs(&t_key);
     light = light_s[cfg.light];             // seconds on after a key, 0 = always; then DIM's seconds at level 1 (a dim screen's keys work)
-    light = !light || tx || open || alert || s < light ? bright_duty[cfg.bright] : s < light + dim_t[cfg.dim] ? bright_duty[1] : 0;
+    light = !light || tx || open || alert || s < light ? 2 : s < light + dim_t[cfg.dim];   // 2 lit, 1 dim, 0 dark
+    kd = light == 2 ? 200 : light ? KEY_DIM : 0;   // the keypad by the stage: at BRIGHTNESS 1, lit and dim are one duty
+    if (kd != klit) key_light(klit = kd);
+    light = light == 2 ? bright_duty[cfg.bright] : light ? bright_duty[1] : 0;
     if (light != lit) {                     // a BRIGHTNESS change shows at once
         // The panel sleeps while dark (lit 0xFF: unknown, so awake). Woken, it shows white for its
         // first 120 ms (ST7735S SLPOUT): the light waits that out, the loop runs on meanwhile.
         if (light && !lit && !t_lcdon) { lcd_sleep(0); stamp1(&t_lcdon); }
         if (!(light && !lit) || (int16_t)since(&t_lcdon) >= 24) {
             if (!light && lit) lcd_sleep(1);
-            t_lcdon = 0; lit = light; backlight(light); KEY_LED = light != 0;
+            t_lcdon = 0; lit = light; backlight(light);
         }
     }
     torch_run();
@@ -2157,7 +2162,7 @@ uint8_t lights(uint8_t k) __reentrant
 static __xdata uint16_t idle10;             // 10 s spells with no key, signal or scan
 static void doze(void)
 {
-    radio_off(); backlight(0); KEY_LED = 0; lcd_on(0);
+    radio_off(); backlight(0); key_light(klit = 0); lcd_on(0);
     torch = 0; torch_pwm(tduty = 0);
     while (!key_event()) delay_ms(10);      // delay_ms kicks the watchdog
     while (key_event() || key_held) delay_ms(10);   // that key only wakes: wait till it's let go
@@ -2431,6 +2436,7 @@ void main(void)
 
     sys_init();
     lit = 0xFF;
+    klit = 0;                               // sys_init left PWM2 dark; XDATA may still say otherwise
     ptt_ok = 0;                             // XDATA outlives a software reset (tdh3 flash's restart): PTT held through it stays off the air
     menu = 0xFF;
     cfg_load();

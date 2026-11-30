@@ -19,6 +19,7 @@ void delay_ms(uint16_t ms) __reentrant;
 void udelay(void);                         // ~1 us, for bit-banged buses
 void backlight(uint8_t duty) __reentrant;                // 0..200
 void torch_pwm(uint8_t duty) __reentrant;                // flashlight brightness, 0-200 (PWM5 on P3.5)
+void key_light(uint8_t duty) __reentrant;                // keypad light, 0-200 (PWM2 on P3.2)
 void apc(uint8_t duty) __reentrant;                    // TX PA bias, 0..200
 void beep(uint16_t r, uint8_t n) __reentrant;   // Timer1 reload and 5 ms ticks: use BEEP
 #define BEEP(hz, ms) beep(65536UL - 2000000UL / (hz), ((ms) + 4) / 5)   // toggle at 2*hz

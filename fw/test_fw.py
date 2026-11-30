@@ -4227,15 +4227,32 @@ def test_screen_defaults(cpu):              # a new radio's screen saves battery
     ee = bytearray(eeprom(True))            # then 10 s at the lowest lit level (DIM), then dark with the panel asleep.
     ee[0x1FC0] = 0                          # no settings block: every default
     cpu = boot(ee=ee)
-    duty = lambda: cpu.xram[0xF140]
+    duty, keypad = lambda: cpu.xram[0xF140], lambda: cpu.xram[0xF144]   # PWM0 the screen, PWM2 the keypad
     press(cpu, '#')                         # a key: LIGHT's time starts
     cpu.run(28 * 800_000)
-    assert duty() == 200, ('a new radio not lit for its first 30 s', duty())
+    assert duty() == 200 and keypad() == 200, ('a new radio not lit for its first 30 s', duty(), keypad())
     cpu.run(4 * 800_000)
-    assert duty() == BRIGHT_DUTY[0], ('a new radio not dim after LIGHT 30 s, at the lowest lit level', duty())
+    assert duty() == BRIGHT_DUTY[0] and keypad() == KEY_DIM, ('a new radio not dim after LIGHT 30 s', duty(), keypad())
     m = len(cpu.lcd)
     cpu.run(10 * 800_000)
-    assert duty() == 0 and (0, 0x10) in cpu.lcd[m:], ('a new radio not dark, panel asleep, 40 s after a key', duty())
+    assert duty() == 0 and keypad() == 0 and (0, 0x10) in cpu.lcd[m:], ('a new radio not dark, panel asleep, 40 s after a key', duty(), keypad())
+
+
+KEY_DIM = 50                                # main.c: the keypad light while the screen is dim, of 200
+
+
+def test_keypad_light(cpu):                 # the keypad follows the screen's stage: full lit, KEY_DIM dim, off dark; at
+    menu(cpu, 'BRIGHT', ['UP', 'EXIT'])     # BRIGHTNESS 1 the screen's duty is the same lit and dim, the keypad's isn't
+    menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])    # 10 s, then DIM's 10 s
+    duty, keypad = lambda: cpu.xram[0xF140], lambda: cpu.xram[0xF144]
+    press(cpu, '#')
+    assert duty() == BRIGHT_DUTY[0] and keypad() == 200, ('lit', duty(), keypad())
+    cpu.run(12 * 800_000)
+    assert duty() == BRIGHT_DUTY[0] and keypad() == KEY_DIM, ('dim', duty(), keypad())
+    cpu.run(10 * 800_000)
+    assert duty() == 0 and keypad() == 0, ('dark', duty(), keypad())
+    press(cpu, 'EXIT')                     # dark: the first key only lights it, the keypad too
+    assert keypad() == 200, ('the keypad stayed dark', keypad())
 
 
 def test_brightness_old_block(cpu):        # a block from 5 levels (0x1FC8 bits 0-2: 0 full, 1-4) or garbage stays lit
@@ -4437,6 +4454,7 @@ INDEPENDENT = [
     ('BRIGHTNESS dims the backlight, LIGHT timeout still works', test_brightness),
     ('DIM: level 1 after LIGHT, its keys work, then dark; STAY stays, FM stays dark', test_dim),
     ('a new radio: lit 30 s, dim 10 s, then dark with the panel asleep', test_screen_defaults),
+    ('the keypad light follows the screen: full, dim, off (BRIGHTNESS 1 too)', test_keypad_light),
     ('BRIGHTNESS from an older block lands on a lit level', test_brightness_old_block),
     ('BELL rings for a call after a quiet spell', test_bell),
     ('menu: VFO-only items say VFO on a memory channel', test_menu_vfo_items),

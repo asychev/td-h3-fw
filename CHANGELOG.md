@@ -21,6 +21,7 @@ starts with its part of this list.
   the cursor's channel (the sweep waits; 1 again sweeps on). When you leave, the signals it saw go
   into LAST HEARD, the strongest on top, so you can tune to any of them later. The key line now
   reads `▲▼ 4/6 next  5 slow` and `1 hear MENU tune V/M`.
+- The keypad light follows the screen: full while it's lit, low while it's dim, off when it's dark.
 - The flasher's window, opened by a double-click, now closes with any key, not only Enter.
 
 ## 0.69.0
