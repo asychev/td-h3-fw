@@ -3,6 +3,18 @@
 What changed on the radio and in the tdh3 flasher, newest release first. Each release's page
 starts with its part of this list.
 
+## Next release
+
+- New menu item DIM (item 37, right after LIGHT): once LIGHT's time is up, the screen dims to
+  BRIGHTNESS level 1 before it goes dark. Choose how long it stays dim: 10 s (the default), 30 s,
+  1 min, STAY (dim until a key, a call or your own talking lights it again; it never goes dark) or
+  OFF (straight to dark, as before). Keys work as usual on a dim screen. `tdh3 settings set DIM`
+  sets it too.
+- Every menu item from BRIGHTNESS on moves down one number: PC LINK is now **MENU**, **4** **7**,
+  REMOTE **4** **8**, VERSION **5** **3**.
+- In the FM radio and in PC LINK, the screen no longer lights up again by itself about every five
+  and a half minutes.
+
 ## 0.69.0
 
 - The home screen's bottom line now shows the keys that work right now: `* scan  # A/B  V/M ch` on

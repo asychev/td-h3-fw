@@ -351,7 +351,7 @@ def test_call_id_off(cpu):                 # CALL ID: OFF on a new radio (EEPROM
     keys(cpu, ['MENU', '2', '0'])
     cpu.run(1_000_000)
     rows = remote_texts(cpu)
-    assert any(r.startswith('TRANSMIT') and r.endswith('20/52') for r in rows), rows
+    assert any(r.startswith('TRANSMIT') and r.endswith('20/%d' % len(MENU)) for r in rows), rows
     assert any(r.startswith('CALL ID') and r.endswith('OFF') for r in rows), rows
     keys(cpu, ['EXIT'])
     cpu.bk.writes = Stamped(cpu)
@@ -605,7 +605,7 @@ def test_dcs(cpu):
 
 MENU = ['SQUELCH', 'ATT', 'COMP', 'NARKHZ', 'BW', 'MODE', 'STEP', 'RXT', 'POWER', 'SHIFT', 'OFFS', 'TXT', 'TXB', 'TOT', 'TAIL', 'MIC', 'VOX', 'VOXD', 'DTMF', 'CALL',   # fw/main.c's M_ order
         'GROUP', 'PAUSE', 'RESUME', 'DW', 'PRIO', 'GLINK', 'GRP', 'SCOPE', 'FF', 'FM', 'WEATHER', 'LH', 'NAME', 'TOVFO', 'DEL',
-        'LIGHT', 'BRIGHT', 'THEME', 'DIGITS', 'BEEP', 'KLOCK', 'BELL', 'WX', 'APO', 'SAVE', 'PC', 'REMOTE', 'BT', 'FCAL', 'MCAL', 'BCAL', 'VER']
+        'LIGHT', 'DIM', 'BRIGHT', 'THEME', 'DIGITS', 'BEEP', 'KLOCK', 'BELL', 'WX', 'APO', 'SAVE', 'PC', 'REMOTE', 'BT', 'FCAL', 'MCAL', 'BCAL', 'VER']
 
 
 def num(item):                             # the two digits that jump to an item
@@ -754,6 +754,7 @@ def test_fm_auto_prompt_alert(cpu):        # WX ALERT on and the AUTO PRESETS? p
 
 def test_fm_light_times_out(cpu):          # LIGHT 10 s holds in FM too (it stayed full on), and the first key on the
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # dark screen only lights it. 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     longpress(cpu, '8'); cpu.run(4_000_000)
     cpu.run(10 * 800_000)                  # past the light and any REMOTE mirror window
     assert cpu.xram[0xF140] == 0, 'backlight still %d in FM' % cpu.xram[0xF140]
@@ -1241,6 +1242,7 @@ def test_pc_link_clone(cpu):
 def test_pc_link_light_and_idle(cpu):       # PC LINK: dark after LIGHT, a key lights it, back to the radio after 10 quiet minutes
     import emu51
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     cpu.uart_baud = 38400                  # PC LINK's speed
     menu(cpu, 'PC', ['UP'])
     assert cpu.xram[0xF140] == 200, 'PC LINK opened dark'
@@ -2871,6 +2873,7 @@ def test_remote_digit_in_redraw(cpu):      # tdh3 opens with 'S' (its speed prob
 def test_remote_same_key_twice(cpu):        # V/M from one tdh3 call, then the next: each switches. A repeat dropped
     menu(cpu, 'REMOTE', ['UP', 'EXIT'])    # after a lost release outlived its press: the second V/M did nothing
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s: the 12 s gap below goes dark, and REMOTE keys still count
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: dark, not dim
     got = []
     for gap in (1, 1, 12):
         cpu.run(gap * 800_000)
@@ -3504,6 +3507,7 @@ def test_vox_safety(cpu):                  # VOX never keys while a station is h
 def test_ptt_wakes_backlight(cpu):         # RX-only: PTT is refused but still lights the screen
     cpu = boot(FW_RX)
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     cpu.run(11 * 800_000)
     assert cpu.xram[0xF140] == 0, 'backlight still on after its timeout'
     cpu.key = 'PTT'
@@ -3516,6 +3520,7 @@ def test_ptt_wakes_backlight(cpu):         # RX-only: PTT is refused but still l
 def test_dark_key_only_wakes(cpu):          # screen dark: the first key lights it and does nothing else
     cpu = boot(FW_RX)
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     cpu.run(13 * 800_000)                  # past the light (10 s) and any REMOTE mirror window (10 s)
     assert cpu.xram[0xF140] == 0, 'backlight still on after its timeout'
     keys(cpu, ['9'])                       # only wakes it: typed, it would start an entry
@@ -4028,6 +4033,7 @@ def test_auto_off(cpu):                    # AUTO OFF 30 min: radio, screen and 
 
 def test_screen_sleep(cpu):                 # the panel sleeps while the backlight is out, wakes with it, after AUTO OFF too
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['DOWN', 'EXIT'])     # OFF: straight to dark
     menu(cpu, 'APO', ['UP', 'EXIT'])       # 30 min
     m = len(cpu.lcd)
     cpu.run(12 * 800_000)
@@ -4093,11 +4099,62 @@ def test_brightness(cpu):                  # every level drives the backlight at
     assert cpu.xram[0xF140] == BRIGHT_DUTY[3], ('not level 4 in the menu', cpu.xram[0xF140])
     menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
     cpu.run(11 * 800_000)
-    assert cpu.xram[0xF140] == 0, 'backlight still on after its timeout'
+    assert cpu.xram[0xF140] == BRIGHT_DUTY[0], ('not dim after LIGHT', cpu.xram[0xF140])   # DIM 10 s, the default
+    cpu.run(10 * 800_000)
+    assert cpu.xram[0xF140] == 0, 'backlight still on after LIGHT and DIM'
     press(cpu, 'UP')
     assert cpu.xram[0xF140] == BRIGHT_DUTY[3], ('a key lit it at', cpu.xram[0xF140])
     cpu.run(3_000_000)                     # saved 2 s after the last change
     assert cpu.ee.mem[0x1FCC] >> 4 == 4 and cpu.ee.mem[0x1FC8] & 7 == 0, cpu.ee.mem[0x1FC0:0x1FF0].hex()
+
+
+def test_dim(cpu):                          # DIM: level 1 after LIGHT, a dim screen's keys work, then dark; STAY
+    import emu51                            # never goes dark; OFF stays dark in FM past the 327 s the ticks wrap at
+    cfg, duty = rst_addr('_cfg'), lambda: cpu.xram[0xF140]
+    menu(cpu, 'LIGHT', ['DOWN', 'EXIT'])   # 10 s
+    menu(cpu, 'DIM', ['UP', 'EXIT'])       # 30 s
+    cpu.run(12 * 800_000)
+    assert duty() == BRIGHT_DUTY[0], ('not dim after LIGHT', duty())
+    act = cpu.xram[cfg + 13]
+    press(cpu, '#')                        # A/B, on the dim screen: it works, and lights the screen
+    assert cpu.xram[cfg + 13] == act ^ 1 and duty() == 200, ('a dim screen ate the key', cpu.xram[cfg + 13], duty())
+    cpu.run(12 * 800_000)
+    assert duty() == BRIGHT_DUTY[0], ('not dim again', duty())
+    cpu.run(30 * 800_000)                  # 10 s lit + 30 s dim
+    assert duty() == 0, ('still lit after DIM 30 s', duty())
+    press(cpu, 'EXIT')                     # dark: only lights it
+    menu(cpu, 'DIM', ['UP', 'UP', 'EXIT'])   # 1 min, STAY
+    def wait_400s():                        # past the 300 s t_key stops at and the 327 s ticks wrap at
+        tick, seen = emu51.TICK, set()
+        emu51.TICK = 200                   # 25 s a run, quickly (the menu would time out at this pace)
+        try:
+            for _ in range(16):
+                cpu.run(1_000_000); seen.add(duty())
+        finally:
+            emu51.TICK = tick
+        return seen
+    seen = wait_400s()
+    assert seen == {BRIGHT_DUTY[0]}, ('STAY went dark or lit', seen)
+    menu(cpu, 'DIM', ['UP', 'EXIT'])       # OFF (a dim screen's MENU works)
+    assert cpu.xram[cfg + 19] & 7 == 4, ('DIM not OFF', cpu.xram[cfg + 19])
+    longpress(cpu, '8'); cpu.run(4_000_000)   # FM
+    seen = wait_400s()
+    assert seen == {0}, ('the screen lit by itself in FM', seen)
+
+
+def test_screen_defaults(cpu):              # a new radio's screen saves battery on its own: lit 30 s after a key (LIGHT),
+    ee = bytearray(eeprom(True))            # then 10 s at the lowest lit level (DIM), then dark with the panel asleep.
+    ee[0x1FC0] = 0                          # no settings block: every default
+    cpu = boot(ee=ee)
+    duty = lambda: cpu.xram[0xF140]
+    press(cpu, '#')                         # a key: LIGHT's time starts
+    cpu.run(28 * 800_000)
+    assert duty() == 200, ('a new radio not lit for its first 30 s', duty())
+    cpu.run(4 * 800_000)
+    assert duty() == BRIGHT_DUTY[0], ('a new radio not dim after LIGHT 30 s, at the lowest lit level', duty())
+    m = len(cpu.lcd)
+    cpu.run(10 * 800_000)
+    assert duty() == 0 and (0, 0x10) in cpu.lcd[m:], ('a new radio not dark, panel asleep, 40 s after a key', duty())
 
 
 def test_brightness_old_block(cpu):        # a block from 5 levels (0x1FC8 bits 0-2: 0 full, 1-4) or garbage stays lit
@@ -4295,6 +4352,8 @@ INDEPENDENT = [
     ('scope: 2/8 move, 0 clears peaks, V/M leaves', test_scope_keys),
     ('frequency calibration', test_freq_cal),
     ('BRIGHTNESS dims the backlight, LIGHT timeout still works', test_brightness),
+    ('DIM: level 1 after LIGHT, its keys work, then dark; STAY stays, FM stays dark', test_dim),
+    ('a new radio: lit 30 s, dim 10 s, then dark with the panel asleep', test_screen_defaults),
     ('BRIGHTNESS from an older block lands on a lit level', test_brightness_old_block),
     ('BELL rings for a call after a quiet spell', test_bell),
     ('menu: VFO-only items say VFO on a memory channel', test_menu_vfo_items),

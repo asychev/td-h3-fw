@@ -298,8 +298,8 @@ func TestSettingsSetOverRemote(t *testing.T) {
 	openClone = func(string) (clonePort, error) { t.Fatal("PC LINK opened"); return nil, nil }
 	t.Cleanup(func() { findRemote, openClone = old, oldC })
 	must(t, runSet("fake", "brightness", "10"))
-	if sim.value(37) != "10" {
-		t.Fatalf("BRIGHTNESS holds %s", sim.value(37))
+	if sim.value(38) != "10" {
+		t.Fatalf("BRIGHTNESS holds %s", sim.value(38))
 	}
 	must(t, runSet("fake", "MODE", "am")) // kept per slot: only the menu can set it
 	if sim.value(6) != "AM" {
