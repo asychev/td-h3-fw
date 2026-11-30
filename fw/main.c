@@ -1241,11 +1241,10 @@ static __xdata heard_t lh[8];
 static __xdata uint8_t lh_n, lh_scan;
 static __xdata uint16_t up10;
 
-static void heard_add(void)                 // the squelch just opened on ch
+void heard_put(uint32_t f, uint8_t c) __reentrant   // f (memory channel c, 0: none) to the top, heard now
 {
-    const __xdata slot_t *x = &cfg.s[peek == PEEK_OTHER ? !cfg.act : cfg.act];
-    uint8_t i, c = peek == PEEK_PRIO ? cfg.prio : x->mem && !wxm && peek != PEEK_WX ? x->chn : 0;
-    for (i = 0; i < lh_n && !on_rx(&lh[i].f); i++) ;
+    uint8_t i;
+    for (i = 0; i < lh_n && lh[i].f != f; i++) ;
     if (i == lh_n) { if (lh_n < 8) lh_n++; else i = 7; }   // new: one more row, or the oldest goes
     if (scanning && i >= lh_scan) lh_scan++;   // not a hit yet: one more on top (a hit again just moves up among them)
     {                                       // the rows above it move down one (no memmove: 200 bytes of library)
@@ -1253,7 +1252,13 @@ static void heard_add(void)                 // the squelch just opened on ch
         uint8_t n = i * sizeof *lh;
         while (n--) b[n + sizeof *lh] = b[n];
     }
-    lh[0].f = ch.rx; lh[0].chn = c; lh[0].at = up10;
+    lh[0].f = f; lh[0].chn = c; lh[0].at = up10;
+}
+
+static void heard_add(void)                 // the squelch just opened on ch
+{
+    const __xdata slot_t *x = &cfg.s[peek == PEEK_OTHER ? !cfg.act : cfg.act];
+    heard_put(ch.rx, peek == PEEK_PRIO ? cfg.prio : x->mem && !wxm && peek != PEEK_WX ? x->chn : 0);
 }
 
 // LAST HEARD, the group lists and DELETE CH: rows 12 px apart from y 14, a lit cursor UP/DOWN

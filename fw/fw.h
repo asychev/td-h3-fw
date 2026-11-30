@@ -215,6 +215,7 @@ void bcd_put(__xdata uint8_t *b, uint32_t v, uint8_t n) __reentrant;
 #define SCR_BUF 180
 extern __xdata uint8_t scr_buf[SCR_BUF];
 uint32_t scope(uint32_t center, uint16_t step) __reentrant;   // spectrum scope, returns the picked frequency or 0
+void heard_put(uint32_t f, uint8_t c) __reentrant;   // main.c: f (memory channel c, 0: none) to LAST HEARD's top
 extern __xdata int8_t sc_cal;                // METER CAL, for the scope's readings
 uint32_t freq_find(void) __reentrant;                 // frequency counter, returns what it heard or 0
 

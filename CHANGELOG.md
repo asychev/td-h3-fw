@@ -17,6 +17,10 @@ starts with its part of this list.
 - The scope sweeps in about half a second instead of about 0.8, and fills in across the whole
   window at once (every eighth channel, then the ones between) instead of one bar crawling left to
   right. Its readings still match the signal meter on the main screen.
+- In the scope, 4 and 6 jump the cursor to the next signal left or right, and 1 lets you listen to
+  the cursor's channel (the sweep waits; 1 again sweeps on). When you leave, the signals it saw go
+  into LAST HEARD, the strongest on top, so you can tune to any of them later. The key line now
+  reads `▲▼ 4/6 next  5 slow` and `1 hear MENU tune V/M`.
 
 ## 0.69.0
 

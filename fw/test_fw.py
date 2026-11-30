@@ -2781,7 +2781,41 @@ def test_scope_title(cpu):                 # the cursor's reading in dBm beside 
     scope_sweeps(cpu, 2)
     assert title()[-1] == '-117dBm ', title()
     texts = [r[3] for r in remote_records(cpu.uart_out) if r[0] == 't']
-    assert '146.5450' in texts and '\x7f\x80 2/8 move  5' in texts and 'slow' in texts, texts
+    assert '146.5450' in texts and '\x7f\x80 4/6 next  5' in texts and 'slow' in texts, texts
+    assert '1 hear MENU tune V/M' in texts and 'hear' in texts, texts
+
+
+def test_scope_find(cpu):                  # 4/6 jump to the next signal, 1 listens there (the sweep paused, the slot's own
+    st = {SC_F0 + 2500 * 10: -80, SC_F0 + 2500 * 40: -90}   # filter, audio on), and leaving puts what it found in LAST
+    scope_open(cpu, lambda f: st.get(f, -118))             # HEARD, the strongest on top
+    cur = lambda: scope_st(cpu, 9)
+    assert cur() == 32
+    press(cpu, '6')
+    assert cur() == 40, cur()
+    press(cpu, '6')                        # past the right end: round to the first from the left
+    assert cur() == 10, cur()
+    press(cpu, '4')
+    assert cur() == 40, cur()
+    press(cpu, '1')
+    r = cpu.bk.regs
+    assert scope_st(cpu, 8) == 1 and r[0x47] != 0x6040 and r[0x43] == 0x3628, ('not listening', hex(r[0x47]), hex(r[0x43]))
+    assert freq(cpu) == SC_F0 + 2500 * 40, freq(cpu)
+    n = len(cpu.bk.writes)
+    cpu.run(2_000_000)
+    assert not tuned(cpu, n), 'the sweep went on while listening'
+    press(cpu, '4')                        # the cursor's moves take the listening along
+    assert cur() == 10 and freq(cpu) == SC_F0 + 2500 * 10 and r[0x47] != 0x6040, (cur(), freq(cpu))
+    press(cpu, '1')
+    assert scope_st(cpu, 8) == 0 and r[0x47] == 0x6040 and r[0x43] == 0x0058, ('still listening', hex(r[0x47]))
+    n = len(cpu.bk.writes)
+    cpu.run(2_000_000)
+    assert len(tuned(cpu, n)) > 10, 'the sweep did not go on'
+    press(cpu, 'EXIT')
+    cpu.run(2_000_000)
+    lh, n = rst_addr('_lh'), cpu.xram[rst_addr('_lh_n')]
+    got = [int.from_bytes(bytes(cpu.xram[lh + 7 * k:lh + 7 * k + 4]), 'little') for k in range(n)]
+    assert got[:2] == [SC_F0 + 2500 * 10, SC_F0 + 2500 * 40], [(f - SC_F0) / 2500 for f in got]
+    assert freq(cpu) == 14652000, freq(cpu)
 
 
 def test_scope_keys(cpu):                  # 8 and 2 move the window a quarter, 0 clears the peaks, V/M leaves
@@ -4382,6 +4416,7 @@ INDEPENDENT = [
     ('scope: the cursor\'s dBm in the title', test_scope_title),
     ('scope: home, fast and slow read a station alike', test_scope_reads_true),
     ('scope: 2/8 move, 0 clears peaks, V/M leaves', test_scope_keys),
+    ('scope: 4/6 jump to signals, 1 listens, finds go to LAST HEARD', test_scope_find),
     ('frequency calibration', test_freq_cal),
     ('BRIGHTNESS dims the backlight, LIGHT timeout still works', test_brightness),
     ('DIM: level 1 after LIGHT, its keys work, then dark; STAY stays, FM stays dark', test_dim),
