@@ -344,7 +344,8 @@ func hold(p io.Closer) { stopMu.Lock(); held = p; stopMu.Unlock() }
 // doubleClicked: opened with no command, so its window closes as soon as tdh3 exits.
 var doubleClicked = len(os.Args) == 1
 
-// closeWait keeps a double-clicked window open until a key, so its last lines can be read.
+// closeWait keeps a double-clicked window open until a key after an error or a stop, so the message
+// can be read (the system closes the window as tdh3 ends). A success just ends.
 // onReader: called on readKeys' own goroutine, the one reading stdin once a flash has begun.
 func closeWait(onReader bool) {
 	if !doubleClicked || !isTerm(os.Stdin) || !isTerm(os.Stdout) {

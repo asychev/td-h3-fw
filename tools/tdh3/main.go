@@ -493,8 +493,8 @@ func main() {
 		ver = "v" + imageVersion("", img)
 	}
 	err := fang.Execute(context.Background(), root, fang.WithVersion(ver), fang.WithColorSchemeFunc(classic))
-	closeWait(false)
 	if err != nil {
+		closeWait(false) // a double-clicked window keeps an error on screen; a success just ends
 		os.Exit(1)
 	}
 }

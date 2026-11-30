@@ -3,6 +3,11 @@
 What changed on the radio and in the tdh3 flasher, newest release first. Each release's page
 starts with its part of this list.
 
+## Next release
+
+- The flasher's window, opened by a double-click, closes by itself once the flash is done. It only
+  waits for a key when something went wrong, so you can read what happened.
+
 ## 0.70.0
 
 - New menu item DIM (item 37, right after LIGHT): once LIGHT's time is up, the screen dims to
