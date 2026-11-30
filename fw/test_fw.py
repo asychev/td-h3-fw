@@ -3715,7 +3715,8 @@ def test_flash_restart_saves(cpu):        # a setting changed just before a flas
         cpu.run(20_000)
     assert b'S\xa5\x5a' in cpu.uart_out, "'B' not answered"
     cpu.run(20_000)
-    cpu.key = 'PTT'; cpu.run(300_000)
+    cpu.key = 'PTT'
+    cpu.run(1_500_000, until=lambda: cpu.resets)   # the save, then the restart: slower all-C (ASM=0)
     assert cpu.resets == [0x55], cpu.resets
     assert cpu.ee.mem[0x1FC4] & 4 != dw, 'DUAL WATCH change lost by the restart: %s' % cpu.ee.mem[0x1FC0:0x1FF0].hex()
     cpu.key = None
@@ -4093,7 +4094,7 @@ def test_brightness(cpu):                  # every level drives the backlight at
     menu(cpu, 'BRIGHT')
     press(cpu, 'MENU')
     for lvl in range(9, 0, -1):            # 10 down to 1
-        press(cpu, 'DOWN')
+        press(cpu, 'DOWN', after=1_000_000)   # the menu's redraw first: ~700k instructions all-C (ASM=0)
         assert cpu.xram[0xF140] == BRIGHT_DUTY[lvl - 1], ('level', lvl, cpu.xram[0xF140])
     keys(cpu, ['UP'] * 3 + ['MENU', 'EXIT'])   # 4
     assert cpu.xram[0xF140] == BRIGHT_DUTY[3], ('not level 4 in the menu', cpu.xram[0xF140])
