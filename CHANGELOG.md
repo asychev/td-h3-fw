@@ -3,7 +3,7 @@
 What changed on the radio and in the tdh3 flasher, newest release first. Each release's page
 starts with its part of this list.
 
-## Next release
+## 0.70.0
 
 - New menu item DIM (item 37, right after LIGHT): once LIGHT's time is up, the screen dims to
   BRIGHTNESS level 1 before it goes dark. Choose how long it stays dim: 10 s (the default), 30 s,

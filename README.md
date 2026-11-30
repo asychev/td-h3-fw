@@ -117,10 +117,11 @@ can do and what to tell your assistant: [docs/AI-AGENTS.md](docs/AI-AGENTS.md).
   per-channel TX lock, tail tone, VOX, touch-tone (DTMF) sending with stored codes.
 
 **Everything else**
-- FM broadcast radio with seek and presets; a spectrum scope; freq find (grab a nearby
-  transmitter's frequency).
+- FM broadcast radio with seek and presets; a spectrum scope that jumps to the signals it finds
+  and lets you listen to them; freq find (grab a nearby transmitter's frequency).
 - Flashlight with one-button controls like Olight's: moonlight to high, strobe, SOS.
-- Keypad lock, themes (night red keeps your night vision), battery saver, auto power-off.
+- Keypad lock, themes (night red keeps your night vision), battery saver, auto power-off; the
+  screen and keypad light dim before they go dark (DIM, KEY LIGHT).
 - PC LINK for CHIRP and the `tdh3` tool (USB or Bluetooth), and REMOTE: a computer, or an AI agent,
   can see the screen and press keys over USB. Neither can make the radio transmit.
 
