@@ -2818,6 +2818,21 @@ def test_scope_find(cpu):                  # 4/6 jump to the next signal, 1 list
     assert freq(cpu) == 14652000, freq(cpu)
 
 
+def test_scope_find_noise(cpu):            # plain noise with rare spikes ~13 dB up (as a quiet 2 m band read on the
+    import random                          # radio: its peak ticks crept up to the first colour's top) is no signal:
+    random.seed(3)                         # 6 doesn't move the cursor and leaving lists nothing
+    scope_open(cpu, lambda f: -118 + (13 if random.random() < 0.03 else random.randint(-2, 2)))
+    scope_sweeps(cpu, 12)
+    pk = symbol(FW, '_scr_buf') + 64
+    assert max(cpu.xram[pk:pk + 64]) > SC_EDGE[0], 'no noise peak out of the first colour: the test proves nothing'
+    press(cpu, '6')
+    assert scope_st(cpu, 9) == 32, ('jumped to noise', scope_st(cpu, 9))
+    n0 = cpu.xram[rst_addr('_lh_n')]
+    press(cpu, 'EXIT')
+    cpu.run(2_000_000)
+    assert cpu.xram[rst_addr('_lh_n')] == n0, 'noise put in LAST HEARD'
+
+
 def test_scope_keys(cpu):                  # 8 and 2 move the window a quarter, 0 clears the peaks, V/M leaves
     scope_open(cpu, lambda f: -70 if f == 14652000 else -118)
     scope_sweeps(cpu, 2)                   # the foot settled: a full bar's peak is kept as it moves, but only to 36 dB
@@ -4417,6 +4432,7 @@ INDEPENDENT = [
     ('scope: home, fast and slow read a station alike', test_scope_reads_true),
     ('scope: 2/8 move, 0 clears peaks, V/M leaves', test_scope_keys),
     ('scope: 4/6 jump to signals, 1 listens, finds go to LAST HEARD', test_scope_find),
+    ('scope: noise spikes are no signal for 4/6 or LAST HEARD', test_scope_find_noise),
     ('frequency calibration', test_freq_cal),
     ('BRIGHTNESS dims the backlight, LIGHT timeout still works', test_brightness),
     ('DIM: level 1 after LIGHT, its keys work, then dark; STAY stays, FM stays dark', test_dim),

@@ -33,15 +33,15 @@ last few sweeps, so you can see what was on a moment ago.
    each sweep and starts again at the top, so the rows under it are the oldest and the last 35
    sweeps stay on the screen. A station that came and went stays as a streak.
 4. **Keys**: UP/DOWN move the cursor one channel; 4 and 6 jump it to the next signal to the left or
-   right (the next bar whose amber peak tick rose out of the dark blue). 1 listens: the sweep stops
+   right (the next bar whose amber peak tick reached the cyan). 1 listens: the sweep stops
    and you hear the cursor's channel, and moving the cursor takes the listening with it; 1 again
    sweeps on (the line says `hear` or `scan`, what 1 does next). 2/8 move the window a quarter down
    or up, 0 clears the peaks, 5 switches between the fast and the slow sweep (the line says which
    one 5 switches to), MENU tunes the selected slot to the cursor (in frequency mode), V/M leaves.
    0, 2, 8 and 5 start the waterfall again, and stop listening.
 
-When you leave, the scope puts the signals it saw (the bars whose peak tick rose out of the dark
-blue, the 8 strongest at most) in [LAST HEARD](#last-heard), the strongest on top, so you can go
+When you leave, the scope puts the signals it saw (the bars whose peak tick reached the cyan, the
+8 strongest at most) in [LAST HEARD](#last-heard), the strongest on top, so you can go
 back to any of them. 0 clears the peaks, so what it saw before 0 isn't added.
 
 The scale sets itself to the band. Its foot sits just under the quietest channels' own noise (the

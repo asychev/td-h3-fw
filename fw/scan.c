@@ -151,14 +151,19 @@ static void move(uint8_t c) __reentrant     // the cursor to point c: the old co
     if (sc.hear) hear(1);
 }
 
-// Leaving: the bars that showed a signal (peak out of the first colour, ~12 dB over the noise) go to
-// LAST HEARD, the strongest 8 at most, the strongest on top: added weakest first.
+// A bar has shown a signal when its peak rose out of the second colour, ~17 dB over the noise: on the
+// radio (2026-11-30) the peak hold of plain noise crept up to the first colour's top all across a
+// quiet 2 m window, so out of the first (12 dB) jumped to and listed noise.
+#define SIGNAL edge[1]
+
+// Leaving: the bars that showed a signal go to LAST HEARD, the strongest 8 at most, the strongest on
+// top: added weakest first.
 static void found(void)
 {
     uint8_t i, b, n = 0;
-    for (i = 0; i < N; i++) if (peak[i] > edge[0]) n++;
+    for (i = 0; i < N; i++) if (peak[i] > SIGNAL) n++;
     while (n) {
-        for (b = i = 0; i < N; i++) if (peak[i] > edge[0] && (peak[b] <= edge[0] || peak[i] < peak[b])) b = i;
+        for (b = i = 0; i < N; i++) if (peak[i] > SIGNAL && (peak[b] <= SIGNAL || peak[i] < peak[b])) b = i;
         if (n-- <= 8) heard_put(at(b), 0);
         peak[b] = 0;
     }
@@ -196,6 +201,10 @@ uint32_t scope(uint32_t center, uint16_t st) __reentrant
             if (sc.hear) j--;               // listening: the sweep waits on this point
             else look(i);
             WDT_KICK();
+            if (remote_req & REQ_REDRAW) {  // a watching computer asked for the screen: the title and keys
+                remote_req &= ~REQ_REDRAW;  // (the bars come as the sweep draws them; listening, nothing else)
+                frame();
+            }
             k = key_event();
             if (!k) continue;
             if (k == K_EXIT || k == K_MENU) {
@@ -207,9 +216,9 @@ uint32_t scope(uint32_t center, uint16_t st) __reentrant
                 hear(!sc.hear);
                 frame();
             } else if (k == K_UP || k == K_DOWN) move((sc.cur + (k == K_UP ? 1 : N - 1)) & (N - 1));   // one step, wrapping
-            else if (k == K_4 || k == K_6) {    // to the next bar that has shown a signal: its peak out of the first colour
+            else if (k == K_4 || k == K_6) {    // to the next bar that has shown a signal (SIGNAL)
                 uint8_t c = sc.cur, n = N - 1;
-                do c = (c + (k == K_6 ? 1 : N - 1)) & (N - 1); while (peak[c] <= edge[0] && --n);
+                do c = (c + (k == K_6 ? 1 : N - 1)) & (N - 1); while (peak[c] <= SIGNAL && --n);
                 if (n) move(c);
             } else if (k == K_2 || k == K_8 || k == K_0 || k == K_5) {   // new window, peaks cleared, or SLOW: start clean
                 hear(0);
