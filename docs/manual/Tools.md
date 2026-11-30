@@ -44,6 +44,11 @@ and a station stands out the same whether the band is quiet or noisy. A full-hei
 about 33 dB or more over the noise. The scale follows the noise slowly, 1 dB a sweep, so a burst of
 noise lifts the bars and not the whole picture.
 
+A sweep takes about half a second. It doesn't go left to right: it looks at every eighth channel
+across the whole window, then the ones between, so every part of the picture changes several times
+a second. The radio has to settle on each channel before it can read it, and that wait is most of
+the half second.
+
 **Slow sweep (5)**: the scope listens to each channel for about 40 thousandths of a second instead
 of one quick look, and keeps the strongest reading. A short transmission (a burst of data, or a
 digital voice signal, which is on and off many times a second) can't slip between looks. A sweep

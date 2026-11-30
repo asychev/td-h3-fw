@@ -14,6 +14,9 @@ starts with its part of this list.
   REMOTE **4** **8**, VERSION **5** **3**.
 - In the FM radio and in PC LINK, the screen no longer lights up again by itself about every five
   and a half minutes.
+- The scope sweeps in about half a second instead of about 0.8, and fills in across the whole
+  window at once (every eighth channel, then the ones between) instead of one bar crawling left to
+  right. Its readings still match the signal meter on the main screen.
 
 ## 0.69.0
 
